@@ -60,12 +60,22 @@ function card(t,icon,cls=''){
 return `<article class="${cls}"><h2><span>${icon}　${labels[t]}</span><button class="mini" aria-label="Add to ${labels[t]}" onclick="edit('${t}')">+</button></h2>`+
 (items(t).map((x,i)=>`<div class="row line"><button aria-label="Toggle ${t} ${i+1}" aria-pressed="${!!checked(t,x)}" class="check ${checked(t,x)?'active':''}" onclick="toggle('${t}',${i})">${checked(t,x)?'✓':''}</button><button class="name ${checked(t,x)?'done':''}" onclick="edit('${t}',${i})">${esc(x.name)}</button></div>`).join('')||`<button style="width:100%;padding:28px 5px" onclick="edit('${t}')">${t==='tasks'?'＋ What’s on your mind?':t==='goals'?'＋ Set a goal':'＋ Start a habit'}</button>`)+'</article>'
 }
-let log=[],query='',category='All'
+let log=[],query='',category=location.hash==='#handshake'?'Handshake':'All',hsRecords=[]
+try{hsRecords=JSON.parse(localStorage.getItem('bloom.handshake')||'[]')}catch{}
+function saveHandshake(){
+const field=document.getElementById('hsData')
+try{
+const incoming=JSON.parse(field.value)
+if(!Array.isArray(incoming)||!incoming.length||!incoming.every(r=>Array.isArray(r)&&r.length===4&&r.every(v=>typeof v==='string')&&r[0]==='Handshake'&&/^https:\/\/app\.joinhandshake\.com\/jobs\/\d+$/.test(r[3])))throw Error()
+const merged=[...new Map([...hsRecords,...incoming].map(r=>[r[3],r])).values()]
+localStorage.setItem('bloom.handshake',JSON.stringify(merged));hsRecords=merged;category='Handshake';query='';render()
+}catch{field.setCustomValidity('Check your Bloom Handshake JSON or browser storage.');field.reportValidity()}
+}
 try{log=JSON.parse(localStorage.getItem('bloom.log')||'[]')}catch{}
 function listView(){
 if(page===5&&['Startup email','Zoom call'].includes(category))category='All'
 const counts=['Submitted','Closed','Unconfirmed','Follow-up','Internship email'].map(k=>log.filter(r=>r[0]===k).length+' '+k.toLowerCase()).join(' · ')
-return '<article class="full" style="grid-column:1/-1;min-width:0">'+(page===5?'<p>'+counts+'</p>':'')+'<div class="row" style="flex-wrap:wrap"><input style="flex:2;min-width:155px" placeholder="Search company, email, role…" aria-label="Search records" value="'+safe(query)+'" oninput="query=this.value;showRows()"><select style="flex:1;min-width:165px" aria-label="Filter list" onchange="category=this.value;showRows()">'+['All','Follow-up','Submitted','Closed','Unconfirmed','Startup email','Internship email','LinkedIn','Handshake','Manual internship','Zoom call'].filter(v=>page!==5||!['Startup email','Zoom call'].includes(v)).map(v=>'<option '+(category===v?'selected':'')+'>'+v+'</option>').join('')+'</select><button onclick="formFor(false)">+ Internship</button><button onclick="formFor(true)">+ Zoom call</button><label style="cursor:pointer;text-decoration:underline">Import list<input hidden type="file" accept=".json" onchange="importRows(this)"></label></div><p id="totals"></p><div id="results"></div></article>'
+return '<article class="full" style="grid-column:1/-1;min-width:0">'+(page===5?'<p>'+counts+'</p>':'')+'<div class="row" style="flex-wrap:wrap"><input style="flex:2;min-width:155px" placeholder="Search company, email, role…" aria-label="Search records" value="'+safe(query)+'" oninput="query=this.value;showRows()"><select style="flex:1;min-width:165px" aria-label="Filter list" onchange="category=this.value;showRows()">'+['All','Follow-up','Submitted','Closed','Unconfirmed','Startup email','Internship email','LinkedIn','Handshake','Manual internship','Zoom call'].filter(v=>page!==5||!['Startup email','Zoom call'].includes(v)).map(v=>'<option '+(category===v?'selected':'')+'>'+v+'</option>').join('')+'</select><button onclick="formFor(false)">+ Internship</button><button onclick="formFor(true)">+ Zoom call</button><label style="cursor:pointer;text-decoration:underline">Import list<input hidden type="file" accept=".json" onchange="importRows(this)"></label></div><div class="row" style="flex-wrap:wrap;margin-top:12px"><button onclick="category=\x27Handshake\x27;query=\x27\x27;render()">Handshake · '+hsRecords.length+' applications</button><details><summary style="cursor:pointer">Import Handshake</summary><textarea id="hsData" aria-label="Handshake JSON" oninput="this.setCustomValidity(\x27\x27)" placeholder="Paste Bloom Handshake JSON"></textarea><button onclick="saveHandshake()">Save Handshake records</button></details></div><p id="totals"></p><div id="results"></div></article>'
 }
 async function importRows(input){
 if(!input.files.length)return
@@ -74,10 +84,10 @@ if(!Array.isArray(data)||!data.length||!data.every(row=>Array.isArray(row)&&row.
 localStorage.setItem('bloom.log',JSON.stringify(data));log=data;category='All';query='';render()
 }catch{alert('Could not save this list. Choose a Bloom JSON export and check browser storage.')}}
 function showRows(){
-const rows=[...db.jobs.map((x,i)=>['Manual internship',x.org+' '+x.role,x.stage+' '+x.when+' '+x.memo,x.url,i]),...db.calls.map((x,i)=>['Zoom call',x.org+' '+x.role,x.stage+' '+x.when+' '+x.memo,x.url,i]),...log]
+const rows=[...db.jobs.map((x,i)=>['Manual internship',x.org+' '+x.role,x.stage+' '+x.when+' '+x.memo,x.url,i]),...db.calls.map((x,i)=>['Zoom call',x.org+' '+x.role,x.stage+' '+x.when+' '+x.memo,x.url,i]),...log,...hsRecords]
 const scoped=rows.filter(x=>page!==5||!['Startup email','Zoom call'].includes(x[0]))
 const visible=scoped.filter(x=>(category==='All'||x[0]===category)&&x.slice(0,3).join(' ').toLowerCase().includes(query.toLowerCase()))
-document.getElementById('totals').textContent=visible.length+' of '+scoped.length+' records · Emails and follow-ups are separate from application counts. '+(log.length?'Imported snapshot · Reimport to refresh.':'Import Bloom-list.json to see your private records.')
+document.getElementById('totals').textContent=visible.length+' of '+scoped.length+' records · Emails and follow-ups are separate from application counts. '+(log.length||hsRecords.length?'Imported snapshot · Reimport to refresh.':'Import Bloom-list.json to see your private records.')
 document.getElementById('results').innerHTML=visible.map(([kind,name,note,url,i])=>'<div class="line recordRow"><small>'+esc(kind)+'</small><div><b>'+esc(name)+'</b><small style="display:block">'+esc(note)+'</small></div><div>'+(i!==undefined?'<button onclick="formFor('+(kind==='Zoom call')+','+i+')">Edit</button> ':'')+(/^https:\/\//.test(url)?'<a style="color:white" target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">Open ↗</a>':'')+'</div></div>').join('')||'No matching records.'
 }
 function render(){
