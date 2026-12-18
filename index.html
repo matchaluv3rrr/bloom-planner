@@ -28,7 +28,7 @@ footer{font-size:12px;opacity:.84}input[type=date]{width:145px;color-scheme:dark
 select{font:inherit;background:#71193c;color:white;padding:10px;border-radius:12px;width:100%}#record label{display:block;font-size:13px;margin:10px 0}#record input{width:100%;font-size:15px;color-scheme:dark}#record{width:min(465px,95vw)}.track{grid-column:span 3;min-width:0}.track a{color:#fff2bf;text-decoration:underline}.track .row{flex-wrap:wrap}.track .name{min-width:140px}.track small{display:block}.track progress{width:100%;accent-color:#ffe0b0}.track h2{flex-wrap:wrap}.track .line{margin-top:10px}.track h2 button{font-size:14px}.track .pill{background:#5b0c313d;padding:5px 10px;border-radius:14px;font-size:13px}@media(min-width:981px){section{grid-template-columns:repeat(6,minmax(0,1fr))}article{grid-column:span 2}.wide{grid-column:span 4}.full{grid-column:1/-1}}@media(max-width:980px){.track{grid-column:1/-1}}
 </style>
 <main><aside><strong>✿ Bloom</strong><nav id="nav"></nav></aside><div><header><div><small id="dateLabel"></small><h1 id="heading"></h1></div><div class="row"><button onclick="move(-7)" aria-label="Previous week">‹</button><input aria-label="Choose date" type="date" id="picker" onchange="if(value)selectDay(value)"><button onclick="move(7)" aria-label="Next week">›</button></div></header>
-<div class="week" id="week"></div><section id="cards"></section><footer id="status">Saved in this browser only · Tap an item’s name to edit it.</footer></div></main>
+<article style="margin-bottom:18px;padding:16px"><h2 style="margin-bottom:8px">✉　Gmail bot</h2><div class="row" style="flex-wrap:wrap" id="mailLinks"></div><small>Private trackers open in ChatGPT. Manual entries below stay in this browser.</small></article><div class="week" id="week"></div><section id="cards"></section><footer id="status">Saved in this browser only · Tap an item’s name to edit it.</footer></div></main>
 <dialog id="modal"><form id="editor"><h2 id="editTitle"></h2><input required maxlength="160" id="entry" aria-label="Item name" autofocus><div class="row"><button id="removeBtn" type="button">Delete</button><button type="button" onclick="modal.close()">Cancel</button><button class="primary">Save</button></div></form></dialog>
 <dialog id="record"><form id="details"></form></dialog><script>
 const key=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -100,5 +100,14 @@ function tracker(c,full){
  (rows.slice(0,full?rows.length:3).map(x=>`<div class="row line"><button class="name" onclick="formFor(${c},${x.i})"><b>${esc(x.org)}</b> ${esc(x.role)}<small>${x.when?(x.when.startsWith(day)?'✦ ':'')+new Date(x.when).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):''}</small>${full&&x.applied?'<small>Applied '+esc(x.applied)+'</small>':''}${full?'<small>'+esc(x.memo)+'</small>':''}</button><span class="pill">${esc(x.stage)}</span>${x.url?.startsWith('https://')?'<a target="_blank" rel="noopener noreferrer" href="'+safe(x.url)+'">'+(c?'Join Zoom':'Posting')+' ↗</a>':''}</div>`).join('')||'<p> '+(c?'Add a contact or schedule a Zoom call.':'Add a role and track your next step.')+'</p>')+
  (!full?'<button onclick="page='+(c?6:5)+';render()">View all →</button>':'<small>Click a name to update its status or details.</small>')+'</article>'
 }
+const setup=location.hash.match(/^#connect=([a-f0-9]{32}),([a-f0-9]{32})$/)
+if(setup){try{localStorage.setItem('bloom.pages',setup.slice(1).join(','));history.replaceState(null,'',location.pathname)}catch{}}
+let ids=setup?.slice(1)
+try{ids??=localStorage.getItem('bloom.pages')?.split(',')}catch{}
+const mailLinksBox=document.getElementById('mailLinks')
+if(ids?.length===2&&ids.every(x=>/^[a-f0-9]{32}$/.test(x)))ids.forEach((id,i)=>{
+let link=document.createElement('a');link.href='https://chatgpt.com/space/page_'+id;link.target='_blank';link.rel='noopener noreferrer';link.textContent=i?'Internship applications ↗':'Startup & internship emails ↗';link.style='color:white;font-weight:bold;padding:6px';mailLinksBox.append(link)
+})
+else mailLinksBox.textContent='Open your personal Bloom connection link from ChatGPT to show private trackers.'
 render()
 </script></html>
