@@ -25,11 +25,12 @@ dialog{background:#962849;color:white;width:min(410px,92vw)}dialog::backdrop{bac
 footer{font-size:12px;opacity:.84}input[type=date]{width:145px;color-scheme:dark;cursor:pointer}
 @media(max-width:980px){main{display:block}aside{display:flex;align-items:center;margin-bottom:22px;overflow:auto;padding:8px}strong{margin:0 10px;font-size:23px;white-space:nowrap}nav{display:flex}nav button{white-space:nowrap;margin:0}section{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:610px){section{display:block}article{margin-bottom:14px;padding:18px}.week{gap:3px}.week small{font-size:10px}main{padding:14px}aside{display:block}strong{margin:5px 10px 12px}nav{overflow:auto}nav button{padding:8px;font-size:13px}header{margin-bottom:16px}}
+select{font:inherit;background:#71193c;color:white;padding:10px;border-radius:12px;width:100%}#record label{display:block;font-size:13px;margin:10px 0}#record input{width:100%;font-size:15px;color-scheme:dark}#record{width:min(465px,95vw)}.track{grid-column:span 3;min-width:0}.track a{color:#fff2bf;text-decoration:underline}.track .row{flex-wrap:wrap}.track .name{min-width:140px}.track small{display:block}.track progress{width:100%;accent-color:#ffe0b0}.track h2{flex-wrap:wrap}.track .line{margin-top:10px}.track h2 button{font-size:14px}.track .pill{background:#5b0c313d;padding:5px 10px;border-radius:14px;font-size:13px}@media(min-width:981px){section{grid-template-columns:repeat(6,minmax(0,1fr))}article{grid-column:span 2}.wide{grid-column:span 4}.full{grid-column:1/-1}}@media(max-width:980px){.track{grid-column:1/-1}}
 </style>
 <main><aside><strong>✿ Bloom</strong><nav id="nav"></nav></aside><div><header><div><small id="dateLabel"></small><h1 id="heading"></h1></div><div class="row"><button onclick="move(-7)" aria-label="Previous week">‹</button><input aria-label="Choose date" type="date" id="picker" onchange="if(value)selectDay(value)"><button onclick="move(7)" aria-label="Next week">›</button></div></header>
 <div class="week" id="week"></div><section id="cards"></section><footer id="status">Saved in this browser only · Tap an item’s name to edit it.</footer></div></main>
 <dialog id="modal"><form id="editor"><h2 id="editTitle"></h2><input required maxlength="160" id="entry" aria-label="Item name" autofocus><div class="row"><button id="removeBtn" type="button">Delete</button><button type="button" onclick="modal.close()">Cancel</button><button class="primary">Save</button></div></form></dialog>
-<script>
+<dialog id="record"><form id="details"></form></dialog><script>
 const key=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const today=()=>key(new Date()), date=s=>new Date(s+'T12:00:00')
 let day=today(),page=0,db={habits:['Morning stretch','Read for 15 minutes','Evening walk'].map((name,id)=>({name,id})),goals:[],days:{}}
@@ -40,9 +41,9 @@ function save(){try{localStorage.setItem('bloom.v1',JSON.stringify(db))}catch{wa
 const daily=s=>db.days[s]??={tasks:[],checks:{},water:0,note:''}
 function shift(n){let d=date(day);d.setDate(d.getDate()+n);return key(d)}
 function move(n){day=shift(n);render()}
-function selectDay(s){day=s;if(page===1)page=0;render()}
+function selectDay(s){day=s;if(page===1||page>=5)page=0;render()}
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const names=['Today','My week','Habits','Goals','Notes'],labels={tasks:'Quick tasks',habits:'Daily habits',goals:'My goals'}
+const names=['Today','My week','Habits','Goals','Notes','Internships','Zoom calls'],labels={tasks:'To-do list',habits:'Daily habits',goals:'My goals'}
 const items=t=>t==='tasks'?daily(day).tasks:db[t]
 const checked=(t,x)=>t==='habits'?daily(day).checks[x.id]:x.done
 function toggle(t,i){let x=items(t)[i];if(t==='habits')daily(day).checks[x.id]=!checked(t,x);else x.done=!x.done;save();render()}
@@ -64,13 +65,40 @@ let d=date(day),data=daily(day),days=Array.from({length:7},(_,i)=>shift(i-(d.get
 let fmt=(s,opt)=>date(s).toLocaleDateString('en-US',opt)
 picker.value=day;dateLabel.textContent=fmt(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'})
 heading.textContent=(page?names[page]:day===today()?'My day':'Day planner')+' ✧'
-nav.innerHTML=names.map((n,i)=>`<button class="${page===i?'active':''}" onclick="page=${i};if(!page)day=today();render()">${['☀','▦','♡','☆','✎'][i]}　${n}</button>`).join('')
+nav.innerHTML=names.map((n,i)=>`<button class="${page===i?'active':''}" onclick="page=${i};if(!page)day=today();render()">${['☀','▦','♡','☆','✎','▤','◉'][i]}　${n}</button>`).join('')
 week.innerHTML=days.map(s=>`<button class="${s===day?'active':''}" onclick="selectDay('${s}')"><small>${fmt(s,{weekday:'short'})}</small><b>${date(s).getDate()}</b></button>`).join('')
 let total=data.tasks.length+db.habits.length,count=data.tasks.filter(x=>x.done).length+db.habits.filter(x=>checked('habits',x)).length,p=Math.round(count*100/(total||1))
 let progress=`<article class="center"><h2>✦　Daily progress</h2><div class="ring" style="--p:${p}%"><b>${p}%</b></div>${count} of ${total} tasks & habits</article>`
 let water=`<article><h2>♧　Water tracker</h2><div class="water">${Array.from({length:8},(_,i)=>`<button aria-label="${i+1} glasses" class="${i<data.water?'active':''}" onclick="daily(day).water=${data.water===i+1?i:i+1};save();render()"></button>`).join('')}</div>${data.water} / 8 glasses</article>`
 let notes=`<article class="${page?'full':''}"><h2>✎　Daily notes</h2><textarea aria-label="Daily notes" style="height:${page?350:145}px" placeholder="Ideas, reminders, little wins…" oninput="daily(day).note=this.value;save()">${esc(data.note)}</textarea></article>`
-cards.innerHTML=page===1?days.map(s=>`<article><h2><button onclick="selectDay('${s}')">${fmt(s,{weekday:'short',month:'short',day:'numeric'})} ↗</button></h2>${daily(s).tasks.map(x=>'<div class="line" style="overflow-wrap:anywhere">'+(x.done?'✓ ':'○ ')+esc(x.name)+'</div>').join('')||'No tasks yet'}</article>`).join(''):page===2?card('habits','♡','full'):page===3?card('goals','☆','full'):page===4?notes:progress+card('tasks','☑','wide')+card('habits','♡')+water+card('goals','☆')+notes.replace('class=""','class="full"')
+cards.innerHTML=page===1?days.map(s=>`<article><h2><button onclick="selectDay('${s}')">${fmt(s,{weekday:'short',month:'short',day:'numeric'})} ↗</button></h2>${daily(s).tasks.map(x=>'<div class="line" style="overflow-wrap:anywhere">'+(x.done?'✓ ':'○ ')+esc(x.name)+'</div>').join('')||'No tasks yet'}${[...db.calls,...db.jobs].filter(x=>x.when?.startsWith(s)&&!['Cancelled','Withdrawn','Rejected'].includes(x.stage)).map(x=>'<div class="line" style="overflow-wrap:anywhere">'+esc(x.when.slice(11))+' · '+esc(x.org)+' ('+esc(x.stage)+')</div>').join('')}</article>`).join(''):page===2?card('habits','♡','full'):page===3?card('goals','☆','full'):page===4?notes:page>=5?tracker(page===6,true):progress+card('tasks','☑','wide')+tracker(false,false)+tracker(true,false)+card('habits','♡')+water+card('goals','☆')+notes.replace('class=""','class="full"')
+}
+db.jobs??=[]
+db.calls??=[]
+const options=[['Interested','Applied','Interview','Offer','Rejected','Withdrawn'],['Contacted','Scheduled','Completed','Cancelled']]
+const records=c=>c?db.calls:db.jobs
+const safe=s=>esc(s||'').replaceAll('"','&quot;')
+function formFor(c,i){
+ const list=records(c),x=list[i]||{},form=document.getElementById('details'),box=document.getElementById('record')
+ const field=(key,label,type='text',required=false)=>`<label>${label}<input type="${type}" name="${key}" value="${safe(x[key])}" ${required?'required':''} maxlength="2048"></label>`
+ form.innerHTML='<h2>'+(list[i]?'Edit ':'Add ')+(c?'startup interview':'internship')+'</h2>'+field('org',c?'Interviewee or organization':'Company','text',true)+field('role',c?'Contact or role':'Position')+'<label>Status<select name="stage">'+options[+c].map(s=>'<option '+(s===(x.stage||(c?'Scheduled':'Applied'))?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+(c?'':field('applied','Applied on','date'))+field('when',c?'Zoom call · local time':'Next action or interview · local time','datetime-local')+field('url',c?'Zoom invite link (https://…)':'Job posting (https://…)','url')+'<label>Notes<textarea name="memo" style="height:72px">'+esc(x.memo||'')+'</textarea></label><div class="row">'+(list[i]?'<button type="button" id="drop">Delete</button>':'')+'<button type="button" id="cancelEdit">Cancel</button><button class="primary">Save</button></div>'
+ const f=form.elements
+ f.url.pattern='https://.+'
+ function required(){f.when.required=c&&f.stage.value==='Scheduled'}
+ f.stage.onchange=required;required()
+ f.cancelEdit.onclick=()=>box.close()
+ function finish(){save();box.close();render()}
+ if(list[i])f.drop.onclick=()=>{if(confirm('Delete this entry?')){list.splice(i,1);finish()}}
+ form.onsubmit=e=>{e.preventDefault();const item=Object.fromEntries(new FormData(form));if(!item.org.trim())return f.org.focus();if(list[i])list[i]=item;else list.push(item);finish()}
+ box.showModal()
+}
+function tracker(c,full){
+ const a=records(c),done=a.filter(x=>x.stage==='Completed').length
+ const rows=a.map((x,i)=>({...x,i})).filter(x=>full||!(c?['Completed','Cancelled']:['Rejected','Withdrawn']).includes(x.stage)).sort((x,y)=>(x.when||'z').localeCompare(y.when||'z'))
+ const summary=c?done+' / 15 completed · '+a.filter(x=>x.stage==='Scheduled').length+' scheduled':a.length+' tracked · '+a.filter(x=>x.stage==='Interview').length+' interviewing · '+a.filter(x=>x.stage==='Offer').length+' offers'
+ return `<article class="track ${full?'full':''}" ${full?'style="grid-column:1/-1"':''}><h2><span>${c?'◉　Startup interviews':'▤　Internship tracker'}</span><button class="primary" onclick="formFor(${c})">${c?'+ Zoom call':'+ Internship'}</button></h2>${summary}${c?'<progress max="15" value="'+done+'"></progress>':''}`+
+ (rows.slice(0,full?rows.length:3).map(x=>`<div class="row line"><button class="name" onclick="formFor(${c},${x.i})"><b>${esc(x.org)}</b> ${esc(x.role)}<small>${x.when?(x.when.startsWith(day)?'✦ ':'')+new Date(x.when).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):''}</small>${full&&x.applied?'<small>Applied '+esc(x.applied)+'</small>':''}${full?'<small>'+esc(x.memo)+'</small>':''}</button><span class="pill">${esc(x.stage)}</span>${x.url?.startsWith('https://')?'<a target="_blank" rel="noopener noreferrer" href="'+safe(x.url)+'">'+(c?'Join Zoom':'Posting')+' ↗</a>':''}</div>`).join('')||'<p> '+(c?'Add a contact or schedule a Zoom call.':'Add a role and track your next step.')+'</p>')+
+ (!full?'<button onclick="page='+(c?6:5)+';render()">View all →</button>':'<small>Click a name to update its status or details.</small>')+'</article>'
 }
 render()
 </script></html>
