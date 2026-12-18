@@ -33,7 +33,7 @@ select{font:inherit;background:#71193c;color:white;padding:10px;border-radius:12
 <dialog id="record"><form id="details"></form></dialog><script>
 const key=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const today=()=>key(new Date()), date=s=>new Date(s+'T12:00:00')
-let day=today(),page=7,db={habits:['Morning stretch','Read for 15 minutes','Evening walk'].map((name,id)=>({name,id})),goals:[],days:{}}
+let day=today(),page=location.hash==="#internships"?5:7,db={habits:['Morning stretch','Read for 15 minutes','Evening walk'].map((name,id)=>({name,id})),goals:[],days:{}}
 const warn=()=>statusBox.textContent='Storage unavailable. Changes will be lost when you close this page.'
 const statusBox=document.getElementById('status')
 try{db=JSON.parse(localStorage.getItem('bloom.v1'))||db}catch{warn()}
@@ -63,7 +63,9 @@ return `<article class="${cls}"><h2><span>${icon}　${labels[t]}</span><button c
 let log=[],query='',category='All'
 try{log=JSON.parse(localStorage.getItem('bloom.log')||'[]')}catch{}
 function listView(){
-return '<article class="full" style="grid-column:1/-1;min-width:0"><div class="row" style="flex-wrap:wrap"><input style="flex:2;min-width:155px" placeholder="Search company, email, role…" aria-label="Search records" value="'+safe(query)+'" oninput="query=this.value;showRows()"><select style="flex:1;min-width:165px" aria-label="Filter list" onchange="category=this.value;showRows()">'+['All','Follow-up','Submitted','Closed','Unconfirmed','Startup email','Internship email','Manual internship','Zoom call'].map(v=>'<option '+(category===v?'selected':'')+'>'+v+'</option>').join('')+'</select><button onclick="formFor(false)">+ Internship</button><button onclick="formFor(true)">+ Zoom call</button><label style="cursor:pointer;text-decoration:underline">Import list<input hidden type="file" accept=".json" onchange="importRows(this)"></label></div><p id="totals"></p><div id="results"></div></article>'
+if(page===5&&['Startup email','Zoom call'].includes(category))category='All'
+const counts=['Submitted','Closed','Unconfirmed','Follow-up','Internship email'].map(k=>log.filter(r=>r[0]===k).length+' '+k.toLowerCase()).join(' · ')
+return '<article class="full" style="grid-column:1/-1;min-width:0">'+(page===5?'<p>'+counts+'</p>':'')+'<div class="row" style="flex-wrap:wrap"><input style="flex:2;min-width:155px" placeholder="Search company, email, role…" aria-label="Search records" value="'+safe(query)+'" oninput="query=this.value;showRows()"><select style="flex:1;min-width:165px" aria-label="Filter list" onchange="category=this.value;showRows()">'+['All','Follow-up','Submitted','Closed','Unconfirmed','Startup email','Internship email','Manual internship','Zoom call'].filter(v=>page!==5||!['Startup email','Zoom call'].includes(v)).map(v=>'<option '+(category===v?'selected':'')+'>'+v+'</option>').join('')+'</select><button onclick="formFor(false)">+ Internship</button><button onclick="formFor(true)">+ Zoom call</button><label style="cursor:pointer;text-decoration:underline">Import list<input hidden type="file" accept=".json" onchange="importRows(this)"></label></div><p id="totals"></p><div id="results"></div></article>'
 }
 async function importRows(input){
 if(!input.files.length)return
@@ -73,8 +75,9 @@ localStorage.setItem('bloom.log',JSON.stringify(data));log=data;category='All';q
 }catch{alert('Could not save this list. Choose a Bloom JSON export and check browser storage.')}}
 function showRows(){
 const rows=[...db.jobs.map((x,i)=>['Manual internship',x.org+' '+x.role,x.stage+' '+x.when+' '+x.memo,x.url,i]),...db.calls.map((x,i)=>['Zoom call',x.org+' '+x.role,x.stage+' '+x.when+' '+x.memo,x.url,i]),...log]
-const visible=rows.filter(x=>(category==='All'||x[0]===category)&&x.slice(0,3).join(' ').toLowerCase().includes(query.toLowerCase()))
-document.getElementById('totals').textContent=visible.length+' of '+rows.length+' records · Emails and follow-ups are separate from application counts. '+(log.length?'Imported snapshot · Reimport to refresh.':'Import Bloom-list.json to see your private records.')
+const scoped=rows.filter(x=>page!==5||!['Startup email','Zoom call'].includes(x[0]))
+const visible=scoped.filter(x=>(category==='All'||x[0]===category)&&x.slice(0,3).join(' ').toLowerCase().includes(query.toLowerCase()))
+document.getElementById('totals').textContent=visible.length+' of '+scoped.length+' records · Emails and follow-ups are separate from application counts. '+(log.length?'Imported snapshot · Reimport to refresh.':'Import Bloom-list.json to see your private records.')
 document.getElementById('results').innerHTML=visible.map(([kind,name,note,url,i])=>'<div class="line recordRow"><small>'+esc(kind)+'</small><div><b>'+esc(name)+'</b><small style="display:block">'+esc(note)+'</small></div><div>'+(i!==undefined?'<button onclick="formFor('+(kind==='Zoom call')+','+i+')">Edit</button> ':'')+(/^https:\/\//.test(url)?'<a style="color:white" target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">Open ↗</a>':'')+'</div></div>').join('')||'No matching records.'
 }
 function render(){
@@ -82,14 +85,14 @@ let d=date(day),data=daily(day),days=Array.from({length:7},(_,i)=>shift(i-(d.get
 let fmt=(s,opt)=>date(s).toLocaleDateString('en-US',opt)
 picker.value=day;dateLabel.textContent=fmt(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'})
 heading.textContent=(page?names[page]:day===today()?'My day':'Day planner')+' ✧'
-nav.innerHTML=names.map((n,i)=>`<button class="${page===i?'active':''}" onclick="page=${i};if(!page)day=today();render()">${['☀','▦','♡','☆','✎','▤','◉','☷'][i]}　${n}</button>`).join('')
+nav.innerHTML=names.map((n,i)=>`<button class="${page===i?'active':''}" onclick="category=\x27All\x27;query=\x27\x27;page=${i};if(!page)day=today();render()">${['☀','▦','♡','☆','✎','▤','◉','☷'][i]}　${n}</button>`).join('')
 week.innerHTML=days.map(s=>`<button class="${s===day?'active':''}" onclick="selectDay('${s}')"><small>${fmt(s,{weekday:'short'})}</small><b>${date(s).getDate()}</b></button>`).join('')
 let total=data.tasks.length+db.habits.length,count=data.tasks.filter(x=>x.done).length+db.habits.filter(x=>checked('habits',x)).length,p=Math.round(count*100/(total||1))
 let progress=`<article class="center"><h2>✦　Daily progress</h2><div class="ring" style="--p:${p}%"><b>${p}%</b></div>${count} of ${total} tasks & habits</article>`
 let water=`<article><h2>♧　Water tracker</h2><div class="water">${Array.from({length:8},(_,i)=>`<button aria-label="${i+1} glasses" class="${i<data.water?'active':''}" onclick="daily(day).water=${data.water===i+1?i:i+1};save();render()"></button>`).join('')}</div>${data.water} / 8 glasses</article>`
 let notes=`<article class="${page?'full':''}"><h2>✎　Daily notes</h2><textarea aria-label="Daily notes" style="height:${page?350:145}px" placeholder="Ideas, reminders, little wins…" oninput="daily(day).note=this.value;save()">${esc(data.note)}</textarea></article>`
-cards.innerHTML=page===1?days.map(s=>`<article><h2><button onclick="selectDay('${s}')">${fmt(s,{weekday:'short',month:'short',day:'numeric'})} ↗</button></h2>${daily(s).tasks.map(x=>'<div class="line" style="overflow-wrap:anywhere">'+(x.done?'✓ ':'○ ')+esc(x.name)+'</div>').join('')||'No tasks yet'}${[...db.calls,...db.jobs].filter(x=>x.when?.startsWith(s)&&!['Cancelled','Withdrawn','Rejected'].includes(x.stage)).map(x=>'<div class="line" style="overflow-wrap:anywhere">'+esc(x.when.slice(11))+' · '+esc(x.org)+' ('+esc(x.stage)+')</div>').join('')}</article>`).join(''):page===2?card('habits','♡','full'):page===3?card('goals','☆','full'):page===4?notes:page===7?listView():page>=5?tracker(page===6,true):progress+card('tasks','☑','wide')+tracker(false,false)+tracker(true,false)+card('habits','♡')+water+card('goals','☆')+notes.replace('class=""','class="full"')
-if(page===7)showRows()
+cards.innerHTML=page===1?days.map(s=>`<article><h2><button onclick="selectDay('${s}')">${fmt(s,{weekday:'short',month:'short',day:'numeric'})} ↗</button></h2>${daily(s).tasks.map(x=>'<div class="line" style="overflow-wrap:anywhere">'+(x.done?'✓ ':'○ ')+esc(x.name)+'</div>').join('')||'No tasks yet'}${[...db.calls,...db.jobs].filter(x=>x.when?.startsWith(s)&&!['Cancelled','Withdrawn','Rejected'].includes(x.stage)).map(x=>'<div class="line" style="overflow-wrap:anywhere">'+esc(x.when.slice(11))+' · '+esc(x.org)+' ('+esc(x.stage)+')</div>').join('')}</article>`).join(''):page===2?card('habits','♡','full'):page===3?card('goals','☆','full'):page===4?notes:(page===7||page===5)?listView():page>=5?tracker(page===6,true):progress+card('tasks','☑','wide')+tracker(false,false)+tracker(true,false)+card('habits','♡')+water+card('goals','☆')+notes.replace('class=""','class="full"')
+if(page===7||page===5)showRows()
 }
 db.jobs??=[]
 db.calls??=[]
@@ -113,9 +116,9 @@ function formFor(c,i){
 function tracker(c,full){
  const a=records(c),done=a.filter(x=>x.stage==='Completed').length
  const rows=a.map((x,i)=>({...x,i})).filter(x=>full||!(c?['Completed','Cancelled']:['Rejected','Withdrawn']).includes(x.stage)).sort((x,y)=>(x.when||'z').localeCompare(y.when||'z'))
- const summary=c?done+' / 15 completed · '+a.filter(x=>x.stage==='Scheduled').length+' scheduled':a.length+' tracked · '+a.filter(x=>x.stage==='Interview').length+' interviewing · '+a.filter(x=>x.stage==='Offer').length+' offers'
+ const summary=c?done+' / 15 completed · '+a.filter(x=>x.stage==='Scheduled').length+' scheduled':log.filter(x=>x[0]==='Submitted').length+' submitted · '+log.filter(x=>x[0]==='Closed').length+' closed · '+a.length+' manual · '+a.filter(x=>x.stage==='Interview').length+' interviewing · '+a.filter(x=>x.stage==='Offer').length+' offers'
  return `<article class="track ${full?'full':''}" ${full?'style="grid-column:1/-1"':''}><h2><span>${c?'◉　Startup interviews':'▤　Internship tracker'}</span><button class="primary" onclick="formFor(${c})">${c?'+ Zoom call':'+ Internship'}</button></h2>${summary}${c?'<progress max="15" value="'+done+'"></progress>':''}`+
- (rows.slice(0,full?rows.length:3).map(x=>`<div class="row line"><button class="name" onclick="formFor(${c},${x.i})"><b>${esc(x.org)}</b> ${esc(x.role)}<small>${x.when?(x.when.startsWith(day)?'✦ ':'')+new Date(x.when).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):''}</small>${full&&x.applied?'<small>Applied '+esc(x.applied)+'</small>':''}${full?'<small>'+esc(x.memo)+'</small>':''}</button><span class="pill">${esc(x.stage)}</span>${x.url?.startsWith('https://')?'<a target="_blank" rel="noopener noreferrer" href="'+safe(x.url)+'">'+(c?'Join Zoom':'Posting')+' ↗</a>':''}</div>`).join('')||'<p> '+(c?'Add a contact or schedule a Zoom call.':'Add a role and track your next step.')+'</p>')+
+ (rows.slice(0,full?rows.length:3).map(x=>`<div class="row line"><button class="name" onclick="formFor(${c},${x.i})"><b>${esc(x.org)}</b> ${esc(x.role)}<small>${x.when?(x.when.startsWith(day)?'✦ ':'')+new Date(x.when).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):''}</small>${full&&x.applied?'<small>Applied '+esc(x.applied)+'</small>':''}${full?'<small>'+esc(x.memo)+'</small>':''}</button><span class="pill">${esc(x.stage)}</span>${x.url?.startsWith('https://')?'<a target="_blank" rel="noopener noreferrer" href="'+safe(x.url)+'">'+(c?'Join Zoom':'Posting')+' ↗</a>':''}</div>`).join('')||'<p> '+(c?'Add a contact or schedule a Zoom call.':log.length?'Select View all for imported applications and emails.':'Add a role and track your next step.')+'</p>')+
  (!full?'<button onclick="page='+(c?6:5)+';render()">View all →</button>':'<small>Click a name to update its status or details.</small>')+'</article>'
 }
 const setup=location.hash.match(/^#connect=([a-f0-9]{32}),([a-f0-9]{32})$/)
